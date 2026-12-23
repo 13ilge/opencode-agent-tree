@@ -38,11 +38,13 @@ function liveRow(view, row, selected, actions) {
   /** @type {UiTextProps} */
   const glyphStyle = { size: 11, color: ink(row.activity.kind), noWrap: true }
 
-  return ui.frame(
+  const card = ui.frame(
     {
-      key: row.id,
+      key: `${row.id}-card`,
       direction: "row",
-      w: "full",
+      grow: 1,
+      shrink: true,
+      minW: 0,
       pad: 7,
       gap: 6,
       align: "start",
@@ -57,13 +59,6 @@ function liveRow(view, row, selected, actions) {
       onPress: view.Handler(() => actions.select(row.id)),
     },
     [
-      ui.text(branchPrefix(row), {
-        mono: true,
-        size: 10,
-        color: row.isRoot ? "text-base" : "text-faint",
-        pt: 1,
-        noWrap: true,
-      }),
       ui.col({ grow: 1, shrink: true, minW: 0, gap: 3 }, [
         ui.row({ w: "full", align: "center", gap: 5 }, [
           ui.text(STATUS_GLYPH[row.activity.kind], glyphStyle),
@@ -95,6 +90,19 @@ function liveRow(view, row, selected, actions) {
       ].filter(Boolean)),
     ],
   )
+
+  if (row.isRoot) return card
+  return ui.row({ key: row.id, w: "full", align: "start", gap: 0 }, [
+    ui.text(branchPrefix(row), {
+      mono: true,
+      size: 10,
+      color: "text-faint",
+      pt: 9,
+      pr: 2,
+      noWrap: true,
+    }),
+    card,
+  ])
 }
 
 /**
@@ -105,6 +113,7 @@ function liveRow(view, row, selected, actions) {
  */
 function archiveRow(view, row, selected, actions) {
   const detail = row.model ? `${row.model} · ${row.id}` : row.id
+  const failed = row.activity.kind === "error"
   return ui.frame(
     {
       key: `archive-${row.id}`,
@@ -120,11 +129,11 @@ function archiveRow(view, row, selected, actions) {
       hover: "surface-hover",
       focusable: true,
       role: "button",
-      label: `Arşiv: ${row.title}`,
+      label: `Arşiv${failed ? " (hata)" : ""}: ${row.title}`,
       onPress: view.Handler(() => actions.select(row.id)),
     },
     [
-      ui.text("✓", { size: 10, color: "text-weaker", noWrap: true, pt: 1 }),
+      ui.text(failed ? "×" : "✓", { size: 11, color: failed ? "text-base" : "text-weaker", noWrap: true, pt: 1 }),
       ui.col({ grow: 1, shrink: true, minW: 0, gap: 2 }, [
         ui.row({ w: "full", align: "center", gap: 6 }, [
           ui.text(compact(row.title, 64), {
@@ -304,7 +313,7 @@ module.exports = plugin.defineWindow((ctx) => {
               [
                 ui.text(state.archiveOpen ? "▾" : "▸", { size: 10, color: "text-faint", noWrap: true }),
                 ui.text("Arşiv", { size: 11, weight: "semibold", color: "text-weak" }),
-                ui.text(`${model.archive.length} tamamlanan`, { size: 10, color: "text-weak", grow: 1, shrink: true, truncate: true, noWrap: true }),
+                ui.text(`${model.archive.length} sonuçlanan`, { size: 10, color: "text-weak", grow: 1, shrink: true, truncate: true, noWrap: true }),
               ],
             ),
           )

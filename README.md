@@ -6,12 +6,13 @@ Ana ajanı ve alt ajanlarını **Rune’un dar yan panelinde**, dikey ve kompakt
 
 Eski diyagram yaprakları yan yana yerleştiriyordu; üç ve daha fazla alt ajan paneli genişletiyor, küçük alanda yatay kaydırma gerektiriyordu. Yeni düzen:
 
-- Kardeş ajanları **alt alta** dizer; her ajan tek kompakt karttır.
-- Hiyerarşiyi `├─`, `└─`, `│` girintileriyle gösterir.
+- Ana ajan kartı tam genişlikte kalır; alt ajan kartları her seviyede **sağa girintilenir**.
+- Kardeş ajanlar **alt alta** dizilir; her ajan tek kompakt karttır.
+- Hiyerarşiyi `├─`, `└─`, `│` dal çizgileriyle gösterir.
 - Panel **160 punto** genişliğinde açılır ve yeni ajanlarla yatay büyümez.
 - Uzun başlıklar ve etkinlikler kartta tek satırda kısaltılır.
 - Karta tıklayınca kart yerinde açılır; görev, etkinlik, model ve oturum kimliği görünür.
-- Tamamlanan yapraklar canlı ağaçtan çıkar ve açılır **Arşiv** bölümüne iner.
+- Tamamlanan veya hata ile sonuçlanan yapraklar canlı ağaçtan çıkar ve açılır **Arşiv** bölümüne iner. Çocukları tamamen sonuçlanmış boşta bir ara ajan da alt ağacıyla birlikte arşivlenir; hâlâ çalışan hatalı/geçici oturumlar canlı kalır. Arşivde `✓` tamamlananı, `×` hatalı sonucu belirtir.
 - Tema yalnızca nötr yüzey/metin/border belirteçlerini kullanır; renkli vurgu yoktur.
 
 ```text
@@ -93,6 +94,6 @@ npm run verify  # ikisini birlikte çalıştır
 
 - üç kardeşin yatay koordinat üretmeden aynı girintiyle alt alta kalması,
 - arşivlenen son kardeşten sonra canlı son dalın `└─` olması,
-- tamamlanan yaprakların arşive inmesi, çalışanların ve iç düğümlerin canlı kalması,
+- tamamlanan ve hatalı yaprakların arşive inmesi, hatalı alt ağaçların birlikte arşivlenmesi, çalışan oturumların canlı kalması,
 - araç, düşünme, izin, hata ve tamamlanma etkinlikleri,
 - derin ağaç girintileri ve Rune kaynak öğelerinin güvenli ayrıştırılması.

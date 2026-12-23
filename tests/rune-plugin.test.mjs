@@ -107,6 +107,50 @@ test("son dal olmayan ebeveynin altındaki torun dikey kılavuz çizgisini korur
   assert.deepEqual(rows.map(model.branchPrefix), ["◆", "├─", "│ └─", "└─"])
 })
 
+test("hata ile sonuçlanan yapraklar arşive iner, çalışan hatalı oturum canlı kalır", () => {
+  const failed = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "broken", parentId: "root", agent: "general", title: "Hatalı görev", busy: false, created: 2 },
+    { id: "retrying", parentId: "root", agent: "general", title: "Sürüyor", busy: true, status: "busy", created: 3 },
+  ]
+  const error = [{ type: "assistant", finish: "error", time: { created: 1, completed: 2 }, content: [{ type: "text" }] }]
+  const tree = model.buildAgentModel(failed, "root", (id) => id === "broken" || id === "retrying" ? error : [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "retrying"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["broken"])
+  assert.equal(tree.archive[0].activity.kind, "error")
+  assert.equal(tree.archive[0].activity.text, "Hata ile sonlandı")
+})
+
+test("durdurulan alt ajanlar hata mesajı olmasa da arşive iner", () => {
+  const stopped = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "stop-1", parentId: "root", agent: "explore", title: "Durdurma testi bir", busy: false, outcome: "interrupted", created: 2 },
+    { id: "stop-2", parentId: "root", agent: "explore", title: "Durdurma testi iki", busy: false, outcome: "cancelled", created: 3 },
+    { id: "failed", parentId: "root", agent: "general", title: "Başarısız", busy: false, outcome: "failed", created: 4 },
+  ]
+  const tree = model.buildAgentModel(stopped, "root", () => [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["stop-1", "stop-2", "failed"])
+  assert.deepEqual(tree.archive.map((row) => row.activity.kind), ["error", "error", "error"])
+  assert.equal(tree.archive[0].activity.text, "Durduruldu")
+  assert.equal(tree.archive[2].activity.text, "Hata ile sonlandı")
+})
+
+test("tüm çocukları sonuçlanan hatalı veya tamamlanmış alt ağaç birlikte arşivlenir", () => {
+  const nested = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "group", parentId: "root", agent: "general", busy: false, created: 2 },
+    { id: "nested-error", parentId: "group", agent: "explore", busy: false, lastErrorStatus: 500, created: 3 },
+    { id: "live", parentId: "root", agent: "review", busy: true, created: 4 },
+  ]
+  const failedMessage = [{ type: "assistant", finish: "error", time: { created: 1, completed: 2 }, content: [{ type: "text" }] }]
+  const tree = model.buildAgentModel(nested, "root", (id) => id === "nested-error" ? failedMessage : [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "live"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["group", "nested-error"])
+  assert.equal(tree.archive[1].activity.kind, "error")
+  assert.equal(tree.active[1].depth, 1)
+})
+
 test("izin, hata ve boşta durumları doğru sınıflanır", () => {
   assert.deepEqual(model.deriveActivity({ busy: true, status: "waiting-permission" }, []), { text: "İzin bekliyor", kind: "idle" })
   assert.equal(model.deriveActivity({ busy: false, lastErrorStatus: 429 }, []).kind, "error")

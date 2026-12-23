@@ -135,6 +135,11 @@ function deriveActivity(session, messages) {
   const assistant = ordered.filter((message) => message?.type === "assistant").at(-1)
   const content = Array.isArray(assistant?.content) ? assistant.content : []
   const busy = Boolean(session?.busy) || status === "busy" || status === "retry"
+  const outcome = session?.outcome
+
+  if (outcome === "interrupted" || outcome === "cancelled") return { text: "Durduruldu", kind: "error" }
+  if (outcome === "failed") return { text: "Hata ile sonlandı", kind: "error" }
+  if (!busy && outcome === "succeeded") return { text: "Tamamlandı", kind: "done" }
 
   if (status === "error" || session?.lastErrorStatus || assistant?.error || assistant?.finish === "error") {
     return { text: status === "waiting-permission" ? "İzin bekliyor" : "Hata ile sonlandı", kind: "error" }
@@ -213,6 +218,8 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
     visited.add(session.id)
     const messages = messageLookup(session.id) || []
     const activity = deriveActivity(session, messages)
+    const status = statusValue(session)
+    const busy = Boolean(session.busy) || status === "busy" || status === "retry"
     const siblings = session.parentId ? children.get(session.parentId) || [] : []
     const index = siblings.findIndex((item) => item.id === session.id)
     const hasChildren = (children.get(session.id) || []).length > 0
@@ -224,6 +231,8 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
       isLast: index < 0 || index === siblings.length - 1,
       guides: "",
       hasChildren,
+      busy,
+      terminal: !busy && (activity.kind === "done" || activity.kind === "error"),
       title: (session.title || "").trim() || (depth === 0 ? "Ana oturum" : "Alt ajan görevi"),
       agent: session.agent || (depth === 0 ? "build" : "subagent"),
       model: session.modelId || "",
@@ -234,7 +243,22 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
   }
   visit(root, 0)
 
-  const archive = rows.filter((row) => !row.isRoot && !row.hasChildren && row.activity.kind === "done")
+  const rowChildren = new Map()
+  for (const row of rows) {
+    if (!row.parentId) continue
+    const siblings = rowChildren.get(row.parentId) || []
+    siblings.push(row)
+    rowChildren.set(row.parentId, siblings)
+  }
+  const archiveDecision = new Map()
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index]
+    const childRows = rowChildren.get(row.id) || []
+    const childrenFinished = childRows.every((child) => archiveDecision.get(child.id) === true)
+    const finishedParent = !row.busy && childRows.length > 0 && childrenFinished
+    archiveDecision.set(row.id, !row.isRoot && (row.terminal || finishedParent) && childrenFinished)
+  }
+  const archive = rows.filter((row) => archiveDecision.get(row.id) === true)
   const archivedIds = new Set(archive.map((row) => row.id))
   const active = rows.filter((row) => !archivedIds.has(row.id))
   const lastVisibleSibling = new Map()
