@@ -13,7 +13,7 @@ Eski diyagram yaprakları yan yana yerleştiriyordu; üç ve daha fazla alt ajan
 - Uzun başlıklar ve etkinlikler kartta tek satırda kısaltılır.
 - Kartta ajan adı, o ajana **en son verilen görev** ve anlık etkinlik görünür. Ana veya alt ajan kartına tıklayınca **Ajan**, **Model** (sağlayıcı / model ve varsa varyant) ve **Son görev** tam metin olarak açılır. Tekrar tıklamak kartı kapatır.
 - **Ana ajan görevi bitene kadar**, bu görev turunda başlatılan alt ajanlar tamamlanmış, hatalı veya durdurulmuş olsa bile ağaçta görünmeye devam eder. Ana ajan görevi bitirince sonuçlanan alt ağaçlar açılır **Arşiv** bölümüne iner; önceki turlardan kalanlar arşivde kalır.
-- Çalışan ajanlar **koyu sarı** (`#B8860B`), tamamlananlar **yeşil** (`#3FB950`), hata/durdurma alanlar **kırmızı** (`#F85149`) kenarlık, durum simgesi ve etkinlik metniyle gösterilir. Bekleyenler nötr gridir. Arşivde `✓` yeşil tamamlananı, `×` kırmızı hatalı sonucu belirtir.
+- Çalışan ajanlar **koyu sarı** (`#B8860B`), tamamlananlar **koyu mat yeşil** (`#2F7D5B`), hata/durdurma alanlar **koyu mat kırmızı** (`#B04A4A`) kenarlık, durum simgesi ve etkinlik metniyle gösterilir. Bekleyenler nötr gridir. Arşivde `✓` yeşil tamamlananı, `×` kırmızı hatalı sonucu belirtir.
 - Arşiv geçmişi **en son güncellenen ajan en üstte** olacak şekilde ters kronolojik sıralanır.
 - Yüzeyler nötr kalır; renk yalnızca ajan durumunu ayırt etmek için kullanılır.
 

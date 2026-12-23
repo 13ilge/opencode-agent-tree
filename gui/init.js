@@ -13,8 +13,8 @@ const PANEL = "main"
 const MESSAGE_LIMIT = 20
 const STATUS_GLYPH = { running: "●", done: "✓", error: "×", idle: "○" }
 const RUNNING_COLOR = ui.hex("#B8860B")
-const DONE_COLOR = ui.hex("#3FB950")
-const ERROR_COLOR = ui.hex("#F85149")
+const DONE_COLOR = ui.hex("#2F7D5B")
+const ERROR_COLOR = ui.hex("#B04A4A")
 
 /**
  * @param {"running" | "done" | "error" | "idle"} kind
