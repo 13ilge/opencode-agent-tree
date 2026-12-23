@@ -114,6 +114,17 @@ function parseMessages(items) {
   return messages
 }
 
+function latestTask(messages, fallback = "") {
+  const ordered = [...messages].sort((left, right) => (left?.time?.created ?? 0) - (right?.time?.created ?? 0))
+  for (let index = ordered.length - 1; index >= 0; index--) {
+    const message = ordered[index]
+    if (message?.type === "user" && typeof message.text === "string" && message.text.trim()) {
+      return compact(message.text, 400)
+    }
+  }
+  return compact(fallback, 400)
+}
+
 function statusValue(session) {
   const status = session?.status
   if (typeof status === "string") return status
@@ -223,6 +234,7 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
     const siblings = session.parentId ? children.get(session.parentId) || [] : []
     const index = siblings.findIndex((item) => item.id === session.id)
     const hasChildren = (children.get(session.id) || []).length > 0
+    const title = (session.title || "").trim() || (depth === 0 ? "Ana oturum" : "Alt ajan görevi")
     rows.push({
       id: session.id,
       parentId: session.parentId,
@@ -231,14 +243,11 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
       isLast: index < 0 || index === siblings.length - 1,
       guides: "",
       hasChildren,
-      childCount: (children.get(session.id) || []).length,
       busy,
       terminal: !busy && (activity.kind === "done" || activity.kind === "error"),
-      title: (session.title || "").trim() || (depth === 0 ? "Ana oturum" : "Alt ajan görevi"),
+      title,
+      task: latestTask(messages, title),
       agent: session.agent || (depth === 0 ? "build" : "subagent"),
-      model: session.modelId || "",
-      provider: session.providerId || "",
-      variant: session.variant || "",
       activity: { ...activity, text: compact(activity.text, 96) },
       created: session.created || 0,
       updated: session.updated || session.created || 0,
@@ -345,6 +354,7 @@ module.exports = {
   describeTool,
   familySessionIds,
   isRelevantEvent,
+  latestTask,
   parseMessages,
   statusValue,
   toolInputSummary,

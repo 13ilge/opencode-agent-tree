@@ -10,10 +10,8 @@ const {
 } = require("./model")
 
 const PANEL = "main"
-const MESSAGE_LIMIT = 5
-const ROOT_CARD_WIDTH = 112
+const MESSAGE_LIMIT = 20
 const STATUS_GLYPH = { running: "●", done: "✓", error: "×", idle: "○" }
-const STATUS_LABEL = { running: "Çalışıyor", done: "Tamamlandı", error: "Hata", idle: "Bekliyor" }
 
 /**
  * @param {"running" | "done" | "error" | "idle"} kind
@@ -26,32 +24,14 @@ function ink(kind) {
   return "text-weaker"
 }
 
-/** @param {number} value */
-function formatTime(value) {
-  if (!value) return "Bilinmiyor"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "Bilinmiyor"
-  const pad = (part) => String(part).padStart(2, "0")
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-}
-
 /**
  * @param {string} label
  * @param {string} value
- * @param {{ strong?: boolean, selectable?: boolean, mono?: boolean }} [options]
  */
-function detailItem(label, value, options = {}) {
+function detailItem(label, value) {
   return ui.col({ w: "full", gap: 1 }, [
     ui.text(label, { size: 9, weight: "semibold", color: "text-weaker", tracking: 0.4, noWrap: true }),
-    ui.text(value || "—", {
-      size: 10,
-      weight: options.strong ? "medium" : "regular",
-      color: options.strong ? "text-base" : "text-weak",
-      mono: options.mono === true,
-      selectable: options.selectable === true,
-      wrap: true,
-      lineHeight: 13,
-    }),
+    ui.text(value || "—", { size: 11, color: "text-base", wrap: true, lineHeight: 14 }),
   ])
 }
 
@@ -59,14 +39,8 @@ function detailItem(label, value, options = {}) {
 function detailBlock(row) {
   return ui.col({ w: "full", gap: 5, pt: 2 }, [
     ui.divider({ color: "border-weak", mb: 1 }),
-    detailItem("Durum", STATUS_LABEL[row.activity.kind], { strong: true }),
-    detailItem("Ajan", row.isRoot ? `${row.agent} · Ana ajan` : `${row.agent} · ${row.depth}. seviye`),
-    detailItem("Görev", row.title),
-    detailItem("Etkinlik", row.activity.text, { strong: true }),
-    detailItem("Model", [row.provider, row.model].filter(Boolean).join(" / ") || "Bilinmiyor", { mono: true }),
-    detailItem("Alt ajan", row.childCount > 0 ? `${row.childCount} doğrudan alt ajan` : "Yok"),
-    detailItem("Oturum", row.id, { mono: true, selectable: true }),
-    detailItem("Güncelleme", formatTime(row.updated)),
+    detailItem("Ajan", row.agent),
+    detailItem("Son görev", row.task),
   ])
 }
 
@@ -78,16 +52,13 @@ function detailBlock(row) {
  */
 function liveRow(view, row, selected, actions) {
   const running = row.activity.kind === "running"
-  const compactRoot = row.isRoot && !selected
-  const titleText = compact(row.title, selected ? 160 : 58)
+  const titleText = compact(row.task, selected ? 400 : 58)
   const activityText = selected ? row.activity.text : compact(row.activity.text, 88)
   /** @type {UiTextProps} */
   const glyphStyle = { size: 11, color: ink(row.activity.kind), noWrap: true }
-
   /** @type {UiBoxProps} */
-  const cardSize = row.isRoot
-    ? { w: compactRoot ? ROOT_CARD_WIDTH : "full" }
-    : { grow: 1, shrink: true }
+  const cardSize = row.isRoot ? { w: "full" } : { grow: 1, shrink: true }
+
   const card = ui.frame(
     {
       key: `${row.id}-card`,
@@ -117,8 +88,8 @@ function liveRow(view, row, selected, actions) {
             : null,
         ].filter(Boolean)),
         ui.text(titleText, selected
-          ? { size: 11, color: "text-weak", wrap: true, maxLines: 2, lineHeight: 14, help: row.title }
-          : { size: 11, color: "text-weak", noWrap: true, truncate: true, help: row.title }),
+          ? { size: 11, color: "text-weak", wrap: true, maxLines: 5, lineHeight: 14, help: row.task }
+          : { size: 11, color: "text-weak", noWrap: true, truncate: true, help: row.task }),
         ui.row({ w: "full", align: "start", gap: 3 }, [
           ui.text("└", { mono: true, size: 10, color: "text-faint", noWrap: true }),
           ui.text(activityText, selected
@@ -167,14 +138,14 @@ function archiveRow(view, row, selected, actions) {
       hover: "surface-hover",
       focusable: true,
       role: "button",
-      label: `Arşiv${failed ? " (hata)" : ""}: ${row.title}`,
+      label: `Arşiv${failed ? " (hata)" : ""}: ${row.task}`,
       onPress: view.Handler(() => actions.select(row.id)),
     },
     [
       ui.text(failed ? "×" : "✓", { size: 11, color: failed ? "text-base" : "text-weaker", noWrap: true, pt: 1 }),
       ui.col({ grow: 1, shrink: true, minW: 0, gap: 2 }, [
         ui.row({ w: "full", align: "center", gap: 6 }, [
-          ui.text(compact(row.title, 64), {
+          ui.text(compact(row.task, 64), {
             size: 11,
             color: selected ? "text-base" : "text-weak",
             grow: 1,

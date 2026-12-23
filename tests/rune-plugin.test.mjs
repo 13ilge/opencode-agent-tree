@@ -147,19 +147,22 @@ test("arşiv geçmişi en son güncellenen ajan önce gelecek şekilde ters sır
   assert.deepEqual(tree.archive.map((row) => row.title), ["Yeni", "Orta", "Eski"])
 })
 
-test("detay kartı için sağlayıcı, model, çocuk sayısı ve zaman alanları korunur", () => {
-  const rich = [
-    { id: "root", agent: "build", title: "Kök", busy: true, created: 10, updated: 30, providerId: "opencode-go", modelId: "deepseek-v4.1-flash", variant: "max" },
-    { id: "child", parentId: "root", agent: "explore", title: "Alt", busy: true, created: 20, updated: 40, providerId: "opencode-go", modelId: "deepseek-v4.1-flash" },
-  ]
-  const tree = model.buildAgentModel(rich, "root", () => [])
-  assert.equal(tree.active[0].provider, "opencode-go")
-  assert.equal(tree.active[0].model, "deepseek-v4.1-flash")
-  assert.equal(tree.active[0].variant, "max")
-  assert.equal(tree.active[0].childCount, 1)
-  assert.equal(tree.active[0].created, 10)
-  assert.equal(tree.active[0].updated, 30)
-  assert.equal(tree.active[1].childCount, 0)
+test("kartın son görevi en yeni kullanıcı mesajından alınır, yoksa başlığa düşer", () => {
+  const tasks = new Map([
+    ["root", [
+      { type: "user", text: "önceki istek", time: { created: 1 } },
+      { type: "assistant", time: { created: 2 }, content: [] },
+      { type: "user", text: "son verilen görev", time: { created: 3 } },
+      { type: "assistant", time: { created: 4 }, content: [] },
+    ]],
+  ])
+  const tree = model.buildAgentModel([
+    { id: "root", agent: "build", title: "Oturum başlığı", busy: true, created: 1 },
+    { id: "child", parentId: "root", agent: "explore", title: "Alt ajan başlığı", busy: true, created: 2 },
+  ], "root", (id) => tasks.get(id) || [])
+  assert.equal(tree.active[0].task, "son verilen görev")
+  assert.equal(tree.active[1].task, "Alt ajan başlığı")
+  assert.equal(model.latestTask([{ type: "user", text: "  çok   satırlı \n görev  " }], "yedek"), "çok satırlı görev")
 })
 
 test("tüm çocukları sonuçlanan hatalı veya tamamlanmış alt ağaç birlikte arşivlenir", () => {
