@@ -11,7 +11,7 @@ Eski diyagram yaprakları yan yana yerleştiriyordu; üç ve daha fazla alt ajan
 - Hiyerarşiyi `├─`, `└─`, `│` dal çizgileriyle gösterir.
 - Panel **160 punto** genişliğinde açılır ve yeni ajanlarla yatay büyümez.
 - Uzun başlıklar ve etkinlikler kartta tek satırda kısaltılır.
-- Kartta ajan adı, o ajana **en son verilen görev** ve anlık etkinlik görünür. Ana veya alt ajan kartına tıklayınca yalnızca **Ajan** ve **Son görev** tam metin olarak açılır. Tekrar tıklamak kartı kapatır.
+- Kartta ajan adı, o ajana **en son verilen görev** ve anlık etkinlik görünür. Ana veya alt ajan kartına tıklayınca **Ajan**, **Model** (sağlayıcı / model ve varsa varyant) ve **Son görev** tam metin olarak açılır. Tekrar tıklamak kartı kapatır.
 - Tamamlanan veya hata ile sonuçlanan yapraklar canlı ağaçtan çıkar ve açılır **Arşiv** bölümüne iner. Çocukları tamamen sonuçlanmış boşta bir ara ajan da alt ağacıyla birlikte arşivlenir; hâlâ çalışan hatalı/geçici oturumlar canlı kalır. Arşivde `✓` tamamlananı, `×` hatalı sonucu belirtir.
 - Arşiv geçmişi **en son güncellenen ajan en üstte** olacak şekilde ters kronolojik sıralanır.
 - Tema yalnızca nötr yüzey/metin/border belirteçlerini kullanır; renkli vurgu yoktur.

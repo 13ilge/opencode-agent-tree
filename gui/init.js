@@ -40,8 +40,16 @@ function detailBlock(row) {
   return ui.col({ w: "full", gap: 5, pt: 2 }, [
     ui.divider({ color: "border-weak", mb: 1 }),
     detailItem("Ajan", row.agent),
+    detailItem("Model", modelLabel(row)),
     detailItem("Son görev", row.task),
   ])
+}
+
+/** @param {any} row */
+function modelLabel(row) {
+  const base = [row.provider, row.model].filter(Boolean).join(" / ")
+  if (!base) return "Bilinmiyor"
+  return row.variant ? `${base} · ${row.variant}` : base
 }
 
 /**

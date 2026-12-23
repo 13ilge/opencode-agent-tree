@@ -157,11 +157,15 @@ test("kartın son görevi en yeni kullanıcı mesajından alınır, yoksa başl�
     ]],
   ])
   const tree = model.buildAgentModel([
-    { id: "root", agent: "build", title: "Oturum başlığı", busy: true, created: 1 },
-    { id: "child", parentId: "root", agent: "explore", title: "Alt ajan başlığı", busy: true, created: 2 },
+    { id: "root", agent: "build", title: "Oturum başlığı", busy: true, created: 1, providerId: "opencode-go", modelId: "deepseek-v4.1-flash", variant: "max" },
+    { id: "child", parentId: "root", agent: "explore", title: "Alt ajan başlığı", busy: true, created: 2, providerId: "opencode-go", modelId: "deepseek-v4.1-flash-fast" },
   ], "root", (id) => tasks.get(id) || [])
   assert.equal(tree.active[0].task, "son verilen görev")
   assert.equal(tree.active[1].task, "Alt ajan başlığı")
+  assert.equal(tree.active[0].provider, "opencode-go")
+  assert.equal(tree.active[0].model, "deepseek-v4.1-flash")
+  assert.equal(tree.active[0].variant, "max")
+  assert.equal(tree.active[1].model, "deepseek-v4.1-flash-fast")
   assert.equal(model.latestTask([{ type: "user", text: "  çok   satırlı \n görev  " }], "yedek"), "çok satırlı görev")
 })
 
