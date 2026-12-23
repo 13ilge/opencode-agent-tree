@@ -126,7 +126,8 @@ function latestUserMessage(messages) {
 }
 
 function latestTask(messages, fallback = "") {
-  return compact(latestUserMessage(messages)?.text || fallback, 400)
+  const raw = latestUserMessage(messages)?.text || fallback
+  return compact(raw.replace(/^You are a subagent spawned by another session\.\s*/i, ""), 400)
 }
 
 function statusValue(session) {

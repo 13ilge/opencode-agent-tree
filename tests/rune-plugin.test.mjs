@@ -197,6 +197,7 @@ test("kartın son görevi en yeni kullanıcı mesajından alınır, yoksa başl�
   assert.equal(tree.active[0].variant, "max")
   assert.equal(tree.active[1].model, "deepseek-v4.1-flash-fast")
   assert.equal(model.latestTask([{ type: "user", text: "  çok   satırlı \n görev  " }], "yedek"), "çok satırlı görev")
+  assert.equal(model.latestTask([{ type: "user", text: "You are a subagent spawned by another session.\nDosyayı incele." }], "yedek"), "Dosyayı incele.")
 })
 
 test("tüm çocukları sonuçlanan hatalı veya tamamlanmış alt ağaç birlikte arşivlenir", () => {
