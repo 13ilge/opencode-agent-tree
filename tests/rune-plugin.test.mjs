@@ -130,10 +130,36 @@ test("durdurulan alt ajanlar hata mesajı olmasa da arşive iner", () => {
   ]
   const tree = model.buildAgentModel(stopped, "root", () => [])
   assert.deepEqual(tree.active.map((row) => row.id), ["root"])
-  assert.deepEqual(tree.archive.map((row) => row.id), ["stop-1", "stop-2", "failed"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["failed", "stop-2", "stop-1"])
   assert.deepEqual(tree.archive.map((row) => row.activity.kind), ["error", "error", "error"])
-  assert.equal(tree.archive[0].activity.text, "Durduruldu")
-  assert.equal(tree.archive[2].activity.text, "Hata ile sonlandı")
+  assert.equal(tree.archive[1].activity.text, "Durduruldu")
+  assert.equal(tree.archive[0].activity.text, "Hata ile sonlandı")
+})
+
+test("arşiv geçmişi en son güncellenen ajan önce gelecek şekilde ters sıralanır", () => {
+  const history = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "old", parentId: "root", agent: "docs", title: "Eski", busy: false, outcome: "interrupted", created: 2, updated: 20 },
+    { id: "new", parentId: "root", agent: "review", title: "Yeni", busy: false, outcome: "interrupted", created: 3, updated: 90 },
+    { id: "middle", parentId: "root", agent: "explore", title: "Orta", busy: false, outcome: "interrupted", created: 4, updated: 50 },
+  ]
+  const tree = model.buildAgentModel(history, "root", () => [])
+  assert.deepEqual(tree.archive.map((row) => row.title), ["Yeni", "Orta", "Eski"])
+})
+
+test("detay kartı için sağlayıcı, model, çocuk sayısı ve zaman alanları korunur", () => {
+  const rich = [
+    { id: "root", agent: "build", title: "Kök", busy: true, created: 10, updated: 30, providerId: "opencode-go", modelId: "deepseek-v4.1-flash", variant: "max" },
+    { id: "child", parentId: "root", agent: "explore", title: "Alt", busy: true, created: 20, updated: 40, providerId: "opencode-go", modelId: "deepseek-v4.1-flash" },
+  ]
+  const tree = model.buildAgentModel(rich, "root", () => [])
+  assert.equal(tree.active[0].provider, "opencode-go")
+  assert.equal(tree.active[0].model, "deepseek-v4.1-flash")
+  assert.equal(tree.active[0].variant, "max")
+  assert.equal(tree.active[0].childCount, 1)
+  assert.equal(tree.active[0].created, 10)
+  assert.equal(tree.active[0].updated, 30)
+  assert.equal(tree.active[1].childCount, 0)
 })
 
 test("tüm çocukları sonuçlanan hatalı veya tamamlanmış alt ağaç birlikte arşivlenir", () => {
@@ -146,8 +172,8 @@ test("tüm çocukları sonuçlanan hatalı veya tamamlanmış alt ağaç birlikt
   const failedMessage = [{ type: "assistant", finish: "error", time: { created: 1, completed: 2 }, content: [{ type: "text" }] }]
   const tree = model.buildAgentModel(nested, "root", (id) => id === "nested-error" ? failedMessage : [])
   assert.deepEqual(tree.active.map((row) => row.id), ["root", "live"])
-  assert.deepEqual(tree.archive.map((row) => row.id), ["group", "nested-error"])
-  assert.equal(tree.archive[1].activity.kind, "error")
+  assert.deepEqual(tree.archive.map((row) => row.id), ["nested-error", "group"])
+  assert.equal(tree.archive[0].activity.kind, "error")
   assert.equal(tree.active[1].depth, 1)
 })
 

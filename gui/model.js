@@ -231,12 +231,16 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
       isLast: index < 0 || index === siblings.length - 1,
       guides: "",
       hasChildren,
+      childCount: (children.get(session.id) || []).length,
       busy,
       terminal: !busy && (activity.kind === "done" || activity.kind === "error"),
       title: (session.title || "").trim() || (depth === 0 ? "Ana oturum" : "Alt ajan görevi"),
       agent: session.agent || (depth === 0 ? "build" : "subagent"),
       model: session.modelId || "",
+      provider: session.providerId || "",
+      variant: session.variant || "",
       activity: { ...activity, text: compact(activity.text, 96) },
+      created: session.created || 0,
       updated: session.updated || session.created || 0,
     })
     for (const child of children.get(session.id) || []) visit(child, depth + 1)
@@ -258,7 +262,13 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
     const finishedParent = !row.busy && childRows.length > 0 && childrenFinished
     archiveDecision.set(row.id, !row.isRoot && (row.terminal || finishedParent) && childrenFinished)
   }
-  const archive = rows.filter((row) => archiveDecision.get(row.id) === true)
+  const archive = rows
+    .filter((row) => archiveDecision.get(row.id) === true)
+    .sort((left, right) =>
+      (right.updated || 0) - (left.updated || 0)
+      || (right.created || 0) - (left.created || 0)
+      || String(right.id).localeCompare(String(left.id)),
+    )
   const archivedIds = new Set(archive.map((row) => row.id))
   const active = rows.filter((row) => !archivedIds.has(row.id))
   const lastVisibleSibling = new Map()

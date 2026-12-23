@@ -11,7 +11,9 @@ const {
 
 const PANEL = "main"
 const MESSAGE_LIMIT = 5
+const ROOT_CARD_WIDTH = 112
 const STATUS_GLYPH = { running: "●", done: "✓", error: "×", idle: "○" }
+const STATUS_LABEL = { running: "Çalışıyor", done: "Tamamlandı", error: "Hata", idle: "Bekliyor" }
 
 /**
  * @param {"running" | "done" | "error" | "idle"} kind
@@ -24,6 +26,50 @@ function ink(kind) {
   return "text-weaker"
 }
 
+/** @param {number} value */
+function formatTime(value) {
+  if (!value) return "Bilinmiyor"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "Bilinmiyor"
+  const pad = (part) => String(part).padStart(2, "0")
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+/**
+ * @param {string} label
+ * @param {string} value
+ * @param {{ strong?: boolean, selectable?: boolean, mono?: boolean }} [options]
+ */
+function detailItem(label, value, options = {}) {
+  return ui.col({ w: "full", gap: 1 }, [
+    ui.text(label, { size: 9, weight: "semibold", color: "text-weaker", tracking: 0.4, noWrap: true }),
+    ui.text(value || "—", {
+      size: 10,
+      weight: options.strong ? "medium" : "regular",
+      color: options.strong ? "text-base" : "text-weak",
+      mono: options.mono === true,
+      selectable: options.selectable === true,
+      wrap: true,
+      lineHeight: 13,
+    }),
+  ])
+}
+
+/** @param {any} row */
+function detailBlock(row) {
+  return ui.col({ w: "full", gap: 5, pt: 2 }, [
+    ui.divider({ color: "border-weak", mb: 1 }),
+    detailItem("Durum", STATUS_LABEL[row.activity.kind], { strong: true }),
+    detailItem("Ajan", row.isRoot ? `${row.agent} · Ana ajan` : `${row.agent} · ${row.depth}. seviye`),
+    detailItem("Görev", row.title),
+    detailItem("Etkinlik", row.activity.text, { strong: true }),
+    detailItem("Model", [row.provider, row.model].filter(Boolean).join(" / ") || "Bilinmiyor", { mono: true }),
+    detailItem("Alt ajan", row.childCount > 0 ? `${row.childCount} doğrudan alt ajan` : "Yok"),
+    detailItem("Oturum", row.id, { mono: true, selectable: true }),
+    detailItem("Güncelleme", formatTime(row.updated)),
+  ])
+}
+
 /**
  * @param {View} view
  * @param {any} row
@@ -32,19 +78,22 @@ function ink(kind) {
  */
 function liveRow(view, row, selected, actions) {
   const running = row.activity.kind === "running"
-  const detail = row.model ? `${row.model} · ${row.id}` : row.id
+  const compactRoot = row.isRoot && !selected
   const titleText = compact(row.title, selected ? 160 : 58)
   const activityText = selected ? row.activity.text : compact(row.activity.text, 88)
   /** @type {UiTextProps} */
   const glyphStyle = { size: 11, color: ink(row.activity.kind), noWrap: true }
 
+  /** @type {UiBoxProps} */
+  const cardSize = row.isRoot
+    ? { w: compactRoot ? ROOT_CARD_WIDTH : "full" }
+    : { grow: 1, shrink: true }
   const card = ui.frame(
     {
       key: `${row.id}-card`,
       direction: "row",
-      grow: 1,
-      shrink: true,
       minW: 0,
+      ...cardSize,
       pad: 7,
       gap: 6,
       align: "start",
@@ -76,17 +125,7 @@ function liveRow(view, row, selected, actions) {
             ? { size: 11, color: ink(row.activity.kind), grow: 1, shrink: true, wrap: true, maxLines: 3, lineHeight: 14, help: row.activity.text }
             : { size: 11, color: ink(row.activity.kind), grow: 1, shrink: true, noWrap: true, truncate: true, help: row.activity.text }),
         ]),
-        selected
-          ? ui.text(detail, {
-              size: 10,
-              mono: true,
-              color: "text-weak",
-              pt: 2,
-              noWrap: true,
-              truncate: true,
-              selectable: true,
-            })
-          : null,
+        selected ? detailBlock(row) : null,
       ].filter(Boolean)),
     ],
   )
@@ -112,7 +151,6 @@ function liveRow(view, row, selected, actions) {
  * @param {{ select: (id: string) => void }} actions
  */
 function archiveRow(view, row, selected, actions) {
-  const detail = row.model ? `${row.model} · ${row.id}` : row.id
   const failed = row.activity.kind === "error"
   return ui.frame(
     {
@@ -146,12 +184,7 @@ function archiveRow(view, row, selected, actions) {
           }),
           ui.text(row.agent, { size: 10, mono: true, color: "text-weak", noWrap: true }),
         ]),
-        selected
-          ? ui.col({ w: "full", gap: 2 }, [
-              ui.text(row.activity.text, { size: 10, color: "text-weak", wrap: true, maxLines: 2 }),
-              ui.text(detail, { size: 10, mono: true, color: "text-weak", selectable: true, noWrap: true, truncate: true }),
-            ])
-          : null,
+        selected ? detailBlock(row) : null,
       ].filter(Boolean)),
     ],
   )
@@ -175,7 +208,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const actions = {
     select(id) {
-      state.selectedId = id
+      state.selectedId = state.selectedId === id ? null : id
       changed.Fire()
     },
     toggleArchive() {
@@ -267,7 +300,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const allRows = [...model.active, ...model.archive]
         const selectedId = allRows.some((row) => row.id === state.selectedId)
           ? state.selectedId
-          : model.rootId
+          : null
         const summary = model.rootId
           ? `${model.running} çalışıyor · ${model.archive.length} arşivde`
           : "Ana oturum bekleniyor"
