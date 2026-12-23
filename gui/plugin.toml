@@ -1,0 +1,6 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "agent-tree"
+name = "Ajan Ağacı"
+version = "2.0.0"
+contract = "1.20"
+description = "Ana ajan ve alt ajanların dar alana sığan canlı, dikey soy ağacı"

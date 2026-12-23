@@ -1,0 +1,98 @@
+# Ajan Ağacı — OpenCode (Rune)
+
+Ana ajanı ve alt ajanlarını **Rune’un dar yan panelinde**, dikey ve kompakt bir soy ağacı olarak gösteren eklenti. Derleme adımı yoktur; `gui/plugin.toml` ve düz CommonJS JavaScript doğrudan Rune tarafından yüklenir.
+
+## Neden dikey?
+
+Eski diyagram yaprakları yan yana yerleştiriyordu; üç ve daha fazla alt ajan paneli genişletiyor, küçük alanda yatay kaydırma gerektiriyordu. Yeni düzen:
+
+- Kardeş ajanları **alt alta** dizer; her ajan tek kompakt karttır.
+- Hiyerarşiyi `├─`, `└─`, `│` girintileriyle gösterir.
+- Panel **160 punto** genişliğinde açılır ve yeni ajanlarla yatay büyümez.
+- Uzun başlıklar ve etkinlikler kartta tek satırda kısaltılır.
+- Karta tıklayınca kart yerinde açılır; görev, etkinlik, model ve oturum kimliği görünür.
+- Tamamlanan yapraklar canlı ağaçtan çıkar ve açılır **Arşiv** bölümüne iner.
+- Tema yalnızca nötr yüzey/metin/border belirteçlerini kullanır; renkli vurgu yoktur.
+
+```text
+Ajan ağacı          Yenile
+4 çalışıyor · 4 arşivde
+────────────────────────────
+◆ ● build  ANA
+  └ Düşünüyor
+├─ ● explore
+│ └ Dosya okuma · src/gui/init.js
+├─ ● review
+│ └ Komut · npm test
+└─ ● docs
+  └ Yanıt yazıyor
+────────────────────────────
+▸ Arşiv  4 tamamlanan
+```
+
+Yatay klavye odağı kartlardadır. Durum simgeleri: `●` çalışıyor, `○` bekliyor, `✓` tamamlandı, `×` hata. Kart başlığı veya etkinlik kısaltıldıysa üzerine gelince tam metin görünür; karta tıklayınca da detay açılır.
+
+## Kullanım
+
+Rune’da ilk yüklemede güvenlik onayı bir kez sorulur. **Etkinleştir**’e bastıktan sonra panel açılır.
+
+- Yan paneldeki `+` / yeni sekme menüsü → **Ajan ağacı**
+- `Ctrl+Shift+G` (`Mod+Shift+G`)
+- `/agents`
+- Komut paleti → **Ajan ağacını aç**
+- **Yenile** düğmesi mesaj önbelleğini tazeler
+
+Arşiv başlığına tıklayarak tamamlanan yaprakları açabilir, arşivdeki bir ajana tıklayıp model ve oturum kimliğini görebilirsin. Oturum verileri silinmez.
+
+## Kurulum
+
+Depoyu klonlayın, bağımlılıkları kurun ve klasörü OpenCode/Rune global yapılandırmasındaki `plugins` listesine ekleyin:
+
+```sh
+git clone https://github.com/13ilge/opencode-agent-tree.git
+cd opencode-agent-tree
+npm install
+```
+
+```jsonc
+{
+  "plugins": ["/opencode-agent-tree/klasörünün/tam/yolu"]
+}
+```
+
+`package.json` içindeki `./gui-experimental` dışa aktarımı `gui/plugin.toml` dosyasını gösterir. Projede ayrıca boş bir `plugins` dizisi tanımlamayın; global listedeki eklentiyi ezer.
+
+Rune eklentiyi ilk gördüğünde değişen dosyalar için yeniden onay isteyebilir. Yerel geliştirmede Rune’u `--plugin-hot` ile çalıştırmak kaydettiğin dosyayı yerinde yeniden yükler.
+
+## Mimari
+
+- `gui/plugin.toml`: Rune manifesti (`contract = "1.20"`)
+- `gui/init.js`: pencere yarısı; panel, komut, Rune `ui.*` düğümleri, `Sessions`, `Server.Resource`, olay bağlantıları
+- `gui/model.js`: saf veri modeli; aile ağacı, dikey dal önekleri, etkinlik çözümleme ve yaprak arşivleme
+- `src/index.ts`: sunucu eklentisi kimliği (`agent-tree`)
+- `tests/rune-plugin.test.mjs`: model ve dikey düzen testleri
+
+Rune API’leri:
+
+- `Sessions.List()` / `Sessions.Changed`: oturumlar, `parentId`, `agent`, `busy`, `status`, `version`, `messagesVersion`
+- `Server.Resource("/api/session/{id}/message?limit=5", version, true)`: önbellekli son mesajlar
+- `Server.OnEvent("session.")`, `permission.`, `form.`: canlı yeniden çizim
+- `ui.frame`, `ui.row`, `ui.col`, `ui.text`, `ui.button`, `ui.divider`: yerel Rune UI düğümleri
+- `Layout.OpenPanel`, `Layout.TogglePanel`, `Layout.PanelState`: panel yaşam döngüsü
+
+## Geliştirme
+
+```sh
+npm install
+npm run check   # sunucu + Rune GUI JS tip denetimi (checkJs, contract 1.21 tipleri)
+npm test        # dikey ağaç, etkinlik ve arşiv testleri
+npm run verify  # ikisini birlikte çalıştır
+```
+
+Önemli testler:
+
+- üç kardeşin yatay koordinat üretmeden aynı girintiyle alt alta kalması,
+- arşivlenen son kardeşten sonra canlı son dalın `└─` olması,
+- tamamlanan yaprakların arşive inmesi, çalışanların ve iç düğümlerin canlı kalması,
+- araç, düşünme, izin, hata ve tamamlanma etkinlikleri,
+- derin ağaç girintileri ve Rune kaynak öğelerinin güvenli ayrıştırılması.

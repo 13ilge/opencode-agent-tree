@@ -1,0 +1,40 @@
+{
+  "name": "opencode-agent-tree",
+  "version": "2.0.0",
+  "description": "Compact live agent tree for OpenCode (Rune)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/13ilge/opencode-agent-tree.git"
+  },
+  "homepage": "https://github.com/13ilge/opencode-agent-tree#readme",
+  "bugs": "https://github.com/13ilge/opencode-agent-tree/issues",
+  "keywords": [
+    "opencode",
+    "rune",
+    "plugin",
+    "subagents",
+    "agent-tree"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "README.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit && tsc --noEmit -p gui/tsconfig.json",
+    "test": "node --test tests/*.test.mjs",
+    "verify": "npm run check && npm test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0"
+  }
+}

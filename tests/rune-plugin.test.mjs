@@ -1,0 +1,130 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createRequire } from "node:module"
+
+const require = createRequire(import.meta.url)
+const model = require("../gui/model.js")
+
+const sessions = [
+  { id: "root", agent: "build", title: "Ana görev", busy: true, status: "busy", created: 1, version: 5, messagesVersion: 5, serverId: "local" },
+  { id: "a", parentId: "root", agent: "explore", title: "Kod tabanını araştır", busy: true, status: "busy", created: 2, version: 3, messagesVersion: 3, serverId: "local" },
+  { id: "b", parentId: "root", agent: "review", title: "Testleri incele", busy: true, status: "busy", created: 3, version: 2, messagesVersion: 2, serverId: "local" },
+  { id: "c", parentId: "root", agent: "docs", title: "Belgeyi güncelle", busy: false, status: "idle", created: 4, version: 1, messagesVersion: 1, serverId: "local" },
+]
+
+const messages = new Map([
+  ["root", [{
+    type: "assistant",
+    time: { created: 10 },
+    content: [
+      { type: "tool", name: "edit", state: { status: "completed", input: { path: "src/a.ts" } }, time: { created: 10 } },
+      { type: "reasoning" },
+    ],
+  }]],
+  ["a", [{
+    type: "assistant",
+    time: { created: 20 },
+    content: [{ type: "tool", name: "read", state: { status: "running", input: { filePath: "src/app.ts" } }, time: { created: 20 } }],
+  }]],
+  ["b", [{
+    type: "assistant",
+    time: { created: 30 },
+    content: [{ type: "reasoning" }],
+  }]],
+  ["c", [{
+    type: "assistant",
+    finish: "stop",
+    time: { created: 40, completed: 45 },
+    content: [{ type: "text" }],
+  }]],
+])
+
+test("üç kardeş yatay genişlemeden dikey ve girintili listelenir", () => {
+  const tree = model.buildAgentModel(sessions, "a", (id) => messages.get(id))
+  assert.equal(tree.rootId, "root")
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "a", "b"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["c"])
+  const siblings = tree.active.filter((row) => row.parentId === "root")
+  assert.deepEqual(siblings.map((row) => row.depth), [1, 1])
+  assert.deepEqual(siblings.map(model.branchPrefix), ["├─", "└─"])
+  assert.equal("x" in siblings[0], false)
+  assert.equal(tree.running, 3)
+})
+
+test("dört kardeşten ortadaki arşivlenince kalan son canlı dal kapanır", () => {
+  const four = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "a", parentId: "root", agent: "explore", busy: true, created: 2 },
+    { id: "b", parentId: "root", agent: "review", busy: false, created: 3 },
+    { id: "c", parentId: "root", agent: "docs", busy: true, created: 4 },
+    { id: "d", parentId: "root", agent: "test", busy: true, created: 5 },
+  ]
+  const done = [{ type: "assistant", finish: "stop", time: { created: 1, completed: 2 }, content: [{ type: "text" }] }]
+  const tree = model.buildAgentModel(four, "root", (id) => id === "b" ? done : [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "a", "c", "d"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["b"])
+  assert.deepEqual(tree.active.slice(1).map(model.branchPrefix), ["├─", "├─", "└─"])
+})
+
+test("üç çalışan kardeşin tamamı arşivlenmeden canlı kalır", () => {
+  const active = sessions.slice(0, 3).map((session) => ({ ...session, busy: true, status: "busy" }))
+  const tree = model.buildAgentModel(active, "root", (id) => messages.get(id))
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "a", "b"])
+  assert.deepEqual(tree.archive, [])
+})
+
+test("etkinlikler araç, düşünme ve tamamlanma durumlarını okunur metne çevirir", () => {
+  const tree = model.buildAgentModel(sessions, "root", (id) => messages.get(id))
+  const byId = Object.fromEntries(tree.active.map((row) => [row.id, row]))
+  assert.equal(byId.a.activity.text, "Dosya okuma · src/app.ts")
+  assert.equal(byId.a.activity.kind, "running")
+  assert.equal(byId.b.activity.text, "Düşünüyor")
+  assert.equal(byId.root.activity.text, "Düşünüyor")
+  assert.equal(tree.archive[0].activity.text, "Tamamlandı")
+  assert.equal(tree.archive[0].activity.kind, "done")
+})
+
+test("derin ağaç dikey derinlik ve ardışık dal önekleri üretir", () => {
+  const deep = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "one", parentId: "root", agent: "a", busy: true, created: 2 },
+    { id: "two", parentId: "one", agent: "b", busy: true, created: 3 },
+    { id: "three", parentId: "two", agent: "c", busy: true, created: 4 },
+  ]
+  const tree = model.buildAgentModel(deep, "root", () => [])
+  assert.deepEqual(tree.active.map((row) => row.depth), [0, 1, 2, 3])
+  assert.deepEqual(tree.active.map(model.branchPrefix), ["◆", "└─", "  └─", "    └─"])
+})
+
+test("son dal olmayan ebeveynin altındaki torun dikey kılavuz çizgisini korur", () => {
+  const tree = [
+    { id: "root", agent: "build", busy: true, created: 1 },
+    { id: "first", parentId: "root", agent: "a", busy: true, created: 2 },
+    { id: "nested", parentId: "first", agent: "b", busy: true, created: 3 },
+    { id: "second", parentId: "root", agent: "c", busy: true, created: 4 },
+  ]
+  const rows = model.buildAgentModel(tree, "root", () => []).active
+  assert.deepEqual(rows.map(model.branchPrefix), ["◆", "├─", "│ └─", "└─"])
+})
+
+test("izin, hata ve boşta durumları doğru sınıflanır", () => {
+  assert.deepEqual(model.deriveActivity({ busy: true, status: "waiting-permission" }, []), { text: "İzin bekliyor", kind: "idle" })
+  assert.equal(model.deriveActivity({ busy: false, lastErrorStatus: 429 }, []).kind, "error")
+  assert.deepEqual(model.deriveActivity({ busy: false, status: "idle" }, []), { text: "Beklemede", kind: "idle" })
+  assert.equal(model.deriveActivity({ busy: true, status: "busy" }, []).text, "Çalışıyor")
+})
+
+test("Rune mesaj kaynak öğeleri güvenli ayrıştırılır ve aile kimlikleri sınırlıdır", () => {
+  const parsed = model.parseMessages([
+    { text: JSON.stringify({ type: "assistant", time: { created: 2 } }) },
+    { text: "{bozuk" },
+    null,
+  ])
+  assert.equal(parsed.length, 1)
+  assert.equal(model.familySessionIds(sessions, "a").join(","), "root,a,b,c")
+  assert.equal(model.familySessionIds(sessions, "yok").length, 0)
+  assert.equal(model.isRelevantEvent("session.tool.called"), true)
+  assert.equal(model.isRelevantEvent("session.text.delta"), false)
+  assert.equal(model.isRelevantEvent("unrelated.event"), false)
+  assert.equal(model.compact("abcdef", 5), "abcd…")
+})
