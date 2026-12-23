@@ -114,15 +114,19 @@ function parseMessages(items) {
   return messages
 }
 
-function latestTask(messages, fallback = "") {
+function latestUserMessage(messages) {
   const ordered = [...messages].sort((left, right) => (left?.time?.created ?? 0) - (right?.time?.created ?? 0))
   for (let index = ordered.length - 1; index >= 0; index--) {
     const message = ordered[index]
     if (message?.type === "user" && typeof message.text === "string" && message.text.trim()) {
-      return compact(message.text, 400)
+      return { text: message.text, created: message.time?.created ?? 0 }
     }
   }
-  return compact(fallback, 400)
+  return undefined
+}
+
+function latestTask(messages, fallback = "") {
+  return compact(latestUserMessage(messages)?.text || fallback, 400)
 }
 
 function statusValue(session) {
@@ -224,10 +228,16 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
 
   const rows = []
   const visited = new Set()
+  let turnStartedAt = 0
+  let rootMessages = []
   const visit = (session, depth) => {
     if (!session || visited.has(session.id)) return
     visited.add(session.id)
     const messages = messageLookup(session.id) || []
+    if (depth === 0) {
+      rootMessages = messages
+      turnStartedAt = latestUserMessage(messages)?.created ?? 0
+    }
     const activity = deriveActivity(session, messages)
     const status = statusValue(session)
     const busy = Boolean(session.busy) || status === "busy" || status === "retry"
@@ -266,13 +276,18 @@ function buildAgentModel(sessions, sessionId, messageLookup = () => []) {
     siblings.push(row)
     rowChildren.set(row.parentId, siblings)
   }
+  const main = rows[0]
+  const mainFinished = Boolean(main && !main.busy && main.terminal)
   const archiveDecision = new Map()
   for (let index = rows.length - 1; index >= 0; index--) {
     const row = rows[index]
     const childRows = rowChildren.get(row.id) || []
     const childrenFinished = childRows.every((child) => archiveDecision.get(child.id) === true)
     const finishedParent = !row.busy && childRows.length > 0 && childrenFinished
-    archiveDecision.set(row.id, !row.isRoot && (row.terminal || finishedParent) && childrenFinished)
+    const rowFinished = row.terminal || finishedParent
+    const belongsToCurrentTask = !mainFinished && turnStartedAt > 0 && row.updated >= turnStartedAt
+    const canArchive = mainFinished || turnStartedAt <= 0 || !belongsToCurrentTask
+    archiveDecision.set(row.id, !row.isRoot && rowFinished && childrenFinished && canArchive)
   }
   const archive = rows
     .filter((row) => archiveDecision.get(row.id) === true)
@@ -358,6 +373,7 @@ module.exports = {
   familySessionIds,
   isRelevantEvent,
   latestTask,
+  latestUserMessage,
   parseMessages,
   statusValue,
   toolInputSummary,

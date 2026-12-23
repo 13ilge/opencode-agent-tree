@@ -12,16 +12,30 @@ const {
 const PANEL = "main"
 const MESSAGE_LIMIT = 20
 const STATUS_GLYPH = { running: "●", done: "✓", error: "×", idle: "○" }
+const RUNNING_COLOR = ui.hex("#B8860B")
+const DONE_COLOR = ui.hex("#3FB950")
+const ERROR_COLOR = ui.hex("#F85149")
 
 /**
  * @param {"running" | "done" | "error" | "idle"} kind
  * @returns {Color}
  */
 function ink(kind) {
-  if (kind === "running") return "text-strong"
-  if (kind === "error") return "text-base"
-  if (kind === "done") return "text-weak"
+  if (kind === "running") return RUNNING_COLOR
+  if (kind === "done") return DONE_COLOR
+  if (kind === "error") return ERROR_COLOR
   return "text-weaker"
+}
+
+/**
+ * @param {"running" | "done" | "error" | "idle"} kind
+ * @returns {Color}
+ */
+function borderInk(kind) {
+  if (kind === "running") return RUNNING_COLOR
+  if (kind === "done") return DONE_COLOR
+  if (kind === "error") return ERROR_COLOR
+  return "border-weak"
 }
 
 /**
@@ -78,8 +92,10 @@ function liveRow(view, row, selected, actions) {
       align: "start",
       radius: 8,
       fill: selected ? "surface-selected" : running ? "surface-2" : "surface-1",
-      border: selected ? "border-strong" : "border-weak",
+      border: borderInk(row.activity.kind),
       borderWidth: 1,
+      outline: selected ? "border-strong" : undefined,
+      outlineWidth: selected ? 1 : undefined,
       hover: "surface-hover",
       focusable: true,
       role: "button",
@@ -131,6 +147,8 @@ function liveRow(view, row, selected, actions) {
  */
 function archiveRow(view, row, selected, actions) {
   const failed = row.activity.kind === "error"
+  const resultKind = failed ? "error" : "done"
+  const resultColor = ink(resultKind)
   return ui.frame(
     {
       key: `archive-${row.id}`,
@@ -141,8 +159,10 @@ function archiveRow(view, row, selected, actions) {
       align: "start",
       radius: 6,
       fill: selected ? "surface-selected" : "surface-1",
-      border: selected ? "border-base" : "border-weak",
+      border: borderInk(resultKind),
       borderWidth: 1,
+      outline: selected ? "border-strong" : undefined,
+      outlineWidth: selected ? 1 : undefined,
       hover: "surface-hover",
       focusable: true,
       role: "button",
@@ -150,7 +170,7 @@ function archiveRow(view, row, selected, actions) {
       onPress: view.Handler(() => actions.select(row.id)),
     },
     [
-      ui.text(failed ? "×" : "✓", { size: 11, color: failed ? "text-base" : "text-weaker", noWrap: true, pt: 1 }),
+      ui.text(failed ? "×" : "✓", { size: 11, color: resultColor, noWrap: true, pt: 1 }),
       ui.col({ grow: 1, shrink: true, minW: 0, gap: 2 }, [
         ui.row({ w: "full", align: "center", gap: 6 }, [
           ui.text(compact(row.task, 64), {

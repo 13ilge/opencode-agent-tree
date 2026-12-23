@@ -136,6 +136,36 @@ test("durdurulan alt ajanlar hata mesajı olmasa da arşive iner", () => {
   assert.equal(tree.archive[0].activity.text, "Hata ile sonlandı")
 })
 
+test("ana ajan çalışırken mevcut turda biten veya hata alan alt ajanlar ağaçta kalır", () => {
+  const current = [
+    { id: "root", agent: "build", busy: true, created: 1, updated: 100 },
+    { id: "old-done", parentId: "root", agent: "docs", busy: false, outcome: "succeeded", created: 50, updated: 60 },
+    { id: "current-done", parentId: "root", agent: "explore", busy: false, outcome: "succeeded", created: 110, updated: 120 },
+    { id: "current-error", parentId: "root", agent: "review", busy: false, outcome: "failed", created: 115, updated: 125 },
+    { id: "current-running", parentId: "root", agent: "general", busy: true, created: 130, updated: 130 },
+  ]
+  const rootMessages = [{ type: "user", text: "yeni ana görev", time: { created: 100 } }]
+  const tree = model.buildAgentModel(current, "root", (id) => id === "root" ? rootMessages : [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "current-done", "current-error", "current-running"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["old-done"])
+  assert.equal(tree.active.find((row) => row.id === "current-done").activity.kind, "done")
+  assert.equal(tree.active.find((row) => row.id === "current-error").activity.kind, "error")
+})
+
+test("ana ajan görevi bitirince mevcut turun sonuçlanan alt ajanları da arşive iner", () => {
+  const finished = [
+    { id: "root", agent: "build", busy: false, outcome: "succeeded", created: 1, updated: 140 },
+    { id: "old-done", parentId: "root", agent: "docs", busy: false, outcome: "succeeded", created: 50, updated: 60 },
+    { id: "current-done", parentId: "root", agent: "explore", busy: false, outcome: "succeeded", created: 110, updated: 120 },
+    { id: "current-error", parentId: "root", agent: "review", busy: false, outcome: "failed", created: 115, updated: 125 },
+    { id: "still-running", parentId: "root", agent: "general", busy: true, created: 130, updated: 130 },
+  ]
+  const rootMessages = [{ type: "user", text: "yeni ana görev", time: { created: 100 } }]
+  const tree = model.buildAgentModel(finished, "root", (id) => id === "root" ? rootMessages : [])
+  assert.deepEqual(tree.active.map((row) => row.id), ["root", "still-running"])
+  assert.deepEqual(tree.archive.map((row) => row.id), ["current-error", "current-done", "old-done"])
+})
+
 test("arşiv geçmişi en son güncellenen ajan önce gelecek şekilde ters sıralanır", () => {
   const history = [
     { id: "root", agent: "build", busy: true, created: 1 },
